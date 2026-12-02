@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>클라우드 모의고사 - 오답노트 완벽 연동</title>
+    <title>항공8급 관제 모의고사</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -13,7 +13,7 @@
         body { 
             font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; 
             padding: 20px; 
-            max-width: 840px; /* 긴 지문을 위해 폭을 소폭 넓힘 */
+            max-width: 840px;
             margin: 0 auto; 
             background-color: #f1f5f9; 
             color: #1e293b;
@@ -62,23 +62,23 @@
             line-height: 1.65; 
             margin-bottom: 16px; 
             color: #0f172a; 
-            word-break: keep-all; /* 단어 단위 줄바꿈 */
+            word-break: keep-all;
         }
         .statement-box { 
             border: 1px solid #cbd5e1; 
-            border-left: 5px solid #475569; /* 좌측 강조 포인트 */
+            border-left: 5px solid #475569;
             padding: 18px 20px; 
             margin: 16px 0 20px 0; 
             background-color: #f8fafc; 
             border-radius: 6px; 
             white-space: pre-wrap; 
-            line-height: 1.75; /* 긴 지문 줄간격 확대 */
+            line-height: 1.75;
             font-size: 0.98em;
             color: #1e293b; 
             word-break: keep-all;
         }
         .option { 
-            display: flex; /* 라디오 버튼과 텍스트 분리 정렬 */
+            display: flex;
             align-items: flex-start; 
             gap: 12px; 
             padding: 14px 16px; 
@@ -98,16 +98,15 @@
             border-color: #94a3b8; 
         }
         .option input[type="radio"] {
-            margin-top: 5px; /* 첫 줄 텍스트 중앙에 맞춤 */
+            margin-top: 5px;
             transform: scale(1.2);
-            flex-shrink: 0; /* 글이 길어도 버튼 크기 유지 */
+            flex-shrink: 0;
             cursor: pointer;
             accent-color: #2563eb;
         }
         .option-text {
             flex: 1;
         }
-        /* 선택한 선지 시각적 강조 */
         .option:has(input[type="radio"]:checked) {
             background-color: #eff6ff;
             border-color: #3b82f6;
@@ -125,7 +124,7 @@
             line-height: 1.7; 
             font-size: 0.96em;
             color: #1e293b;
-            white-space: pre-wrap; /* 해설 줄바꿈 유지 */
+            white-space: pre-wrap;
             word-break: keep-all;
         }
         /* ---------------------------------------------------- */
@@ -158,6 +157,46 @@
         .notice-btn-today:hover { background: #7f8c8d; }
         .notice-btn-close { background: #2c3e50; color: white; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; font-size: 0.9em; font-weight: bold; transition: 0.2s; }
         .notice-btn-close:hover { background: #1a252f; }
+
+        /* 관리자 전용 실시간 접속자 패널 */
+        .admin-online-box {
+            display: none;
+            margin-top: 15px;
+            padding: 12px 15px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            text-align: left;
+            font-size: 0.9em;
+        }
+        .admin-online-title {
+            font-weight: bold;
+            color: #0f172a;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .online-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #22c55e;
+            border-radius: 50%;
+        }
+        .online-user-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .online-user-badge {
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
 
         /* 모바일 화면 여백 최적화 */
         @media (max-width: 600px) {
@@ -208,6 +247,14 @@
         <button id="loginBtn" class="login-btn" onclick="signIn()">구글 계정으로 로그인</button>
         <button id="logoutBtn" class="logout-btn" style="display:none;" onclick="signOut()">로그아웃</button>
         <button id="historyBtn" class="login-btn" style="display:none; background:#27ae60; margin-top:10px;" onclick="toggleHistory()">📋 내 학습 기록 및 오답 노트</button>
+
+        <!-- 관리자 전용 실시간 접속자 패널 -->
+        <div id="adminOnlineBox" class="admin-online-box">
+            <div class="admin-online-title">
+                <span class="online-dot"></span> 현재 접속 중인 사용자 (<span id="onlineCount">0</span>명)
+            </div>
+            <div id="onlineUserList" class="online-user-list">불러오는 중...</div>
+        </div>
     </div>
 
     <div id="historyContainer" class="history-container">
@@ -273,6 +320,11 @@
             'anrdmswl09@gmail.com'
         ];
 
+        // 👇 본인 관리자 이메일을 확인/수정해 주세요
+        const adminEmails = [
+            'a76020717@gmail.com'
+        ];
+
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
         const db = firebase.firestore();
@@ -281,6 +333,12 @@
         let allFetchedLogs = []; 
         let cloudLogs = [];
         let examInterval = null;
+
+        // 실시간 접속자 모니터링용 변수
+        let heartbeatInterval = null;
+        let adminRefreshInterval = null;
+        let unsubscribeActiveUsers = null;
+        let latestActiveUsers = [];
 
         const majorFiles = [
             '항공교통관제절차_1.csv',
@@ -350,6 +408,72 @@
         }
         // ------------------------------
 
+        // --- 실시간 접속자(하트비트) 관련 함수 ---
+        function startHeartbeat(user) {
+            const updatePresence = () => {
+                db.collection("activeUsers").doc(user.uid).set({
+                    email: user.email,
+                    displayName: user.displayName || '이름없음',
+                    lastSeen: Date.now()
+                }).catch(err => console.error("접속 상태 갱신 오류:", err));
+            };
+
+            updatePresence(); // 로그인 직후 즉시 1회 기록
+            if (heartbeatInterval) clearInterval(heartbeatInterval);
+            heartbeatInterval = setInterval(updatePresence, 60000); // 1분마다 갱신
+        }
+
+        function stopHeartbeat() {
+            if (heartbeatInterval) {
+                clearInterval(heartbeatInterval);
+                heartbeatInterval = null;
+            }
+        }
+
+        function renderOnlineUsers() {
+            const now = Date.now();
+            // 최근 2분(120,000ms) 이내에 활동한 사용자만 필터링
+            const online = latestActiveUsers.filter(u => (now - u.lastSeen) <= 120000);
+
+            document.getElementById('onlineCount').innerText = online.length;
+            const listEl = document.getElementById('onlineUserList');
+
+            if (online.length === 0) {
+                listEl.innerHTML = '<span style="color:#64748b;">현재 접속 중인 사용자가 없습니다.</span>';
+                return;
+            }
+
+            listEl.innerHTML = online.map(u => 
+                `<span class="online-user-badge">${u.displayName} (${u.email.split('@')[0]})</span>`
+            ).join('');
+        }
+
+        function startAdminMonitoring() {
+            document.getElementById('adminOnlineBox').style.display = 'block';
+
+            unsubscribeActiveUsers = db.collection("activeUsers").onSnapshot(snapshot => {
+                latestActiveUsers = [];
+                snapshot.forEach(doc => latestActiveUsers.push(doc.data()));
+                renderOnlineUsers();
+            });
+
+            if (adminRefreshInterval) clearInterval(adminRefreshInterval);
+            adminRefreshInterval = setInterval(renderOnlineUsers, 30000);
+        }
+
+        function stopAdminMonitoring() {
+            document.getElementById('adminOnlineBox').style.display = 'none';
+            if (unsubscribeActiveUsers) {
+                unsubscribeActiveUsers();
+                unsubscribeActiveUsers = null;
+            }
+            if (adminRefreshInterval) {
+                clearInterval(adminRefreshInterval);
+                adminRefreshInterval = null;
+            }
+        }
+        // ----------------------------------------
+
         auth.onAuthStateChanged(user => {
             if (user) {
                 if (!allowedEmails.includes(user.email)) {
@@ -363,10 +487,18 @@
                 document.getElementById('historyBtn').style.display = 'inline-block';
                 document.getElementById('subjectMenu').style.display = 'flex';
                 
-                // 로그인 성공 시 공지 팝업 확인 및 표시
                 checkNoticePopup();
+
+                // 하트비트 시작 및 관리자일 경우 모니터링 시작
+                startHeartbeat(user);
+                if (adminEmails.includes(user.email)) {
+                    startAdminMonitoring();
+                }
             } else {
                 currentUser = null;
+                stopHeartbeat();
+                stopAdminMonitoring();
+
                 if (examInterval) {
                     clearInterval(examInterval);
                     examInterval = null;
@@ -385,7 +517,15 @@
         });
 
         function signIn() { auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => alert(e.message)); }
-        function signOut() { auth.signOut(); }
+        function signOut() {
+            if (currentUser) {
+                db.collection("activeUsers").doc(currentUser.uid).delete().finally(() => {
+                    auth.signOut();
+                });
+            } else {
+                auth.signOut();
+            }
+        }
 
         function toggleHistory() {
             const container = document.getElementById('historyContainer');
@@ -589,7 +729,6 @@
             });
         }
 
-        // 문제를 섞지 않고 파일 순서대로 최대 40개 표출
         function loadSequentialExam(files, s) {
             resetQuizUI();
             
@@ -608,7 +747,6 @@
                     combinedPool = combinedPool.concat(valid);
                 });
                 
-                // 셔플 로직 제거, 순서 유지하여 최대 40문제 표출
                 let finalQuestions = combinedPool.slice(0, 40); 
                 
                 renderQuiz(finalQuestions, s, false);
@@ -779,36 +917,29 @@
         function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
         // --- 보안 및 개발자 도구(F12) 차단 로직 ---
-        // 1. 마우스 우클릭 방지
         document.addEventListener('contextmenu', function(e) {
             e.preventDefault();
         });
 
-        // 2. 개발자 도구 및 소스 보기 단축키 방지
         document.addEventListener('keydown', function(e) {
-            // F12 차단
             if (e.key === 'F12' || e.keyCode === 123) {
                 e.preventDefault();
                 return false;
             }
-            // Ctrl + Shift + I / J / C 차단
             if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) {
                 e.preventDefault();
                 return false;
             }
-            // Ctrl + U (소스 보기), Ctrl + S (저장) 차단
             if (e.ctrlKey && (e.key === 'U' || e.key === 'u' || e.key === 'S' || e.key === 's')) {
                 e.preventDefault();
                 return false;
             }
-            // Mac 단축키 (Cmd + Option + I / J / C / U) 차단
             if (e.metaKey && e.altKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c' || e.key === 'U' || e.key === 'u')) {
                 e.preventDefault();
                 return false;
             }
         });
 
-        // 3. 브라우저 메뉴 등으로 강제로 개발자 도구를 열었을 때 작동 방해
         setInterval(function() {
             const before = new Date().getTime();
             debugger; 
